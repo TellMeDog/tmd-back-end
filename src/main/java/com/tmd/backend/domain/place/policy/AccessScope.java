@@ -1,4 +1,4 @@
-package com.tmd.backend.ai;
+package com.tmd.backend.domain.place.policy;
 
 public enum AccessScope {
     ALL, // 전 구역 동반 가능

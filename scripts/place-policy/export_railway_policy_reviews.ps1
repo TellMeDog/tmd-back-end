@@ -28,6 +28,7 @@ SELECT JSON_OBJECT(
   'title', p.title,
   'source_modified_time', r.source_modified_time,
   'review_reasons', r.review_reasons,
+  'policy_origin', pp.policy_origin,
   'suggested_policy_json', r.suggested_policy_json,
   'access_scope', JSON_UNQUOTE(JSON_EXTRACT(r.suggested_policy_json, '$.accessScope')),
   'all_breeds_allowed', JSON_UNQUOTE(JSON_EXTRACT(r.suggested_policy_json, '$.allBreedsAllowed')),
@@ -51,6 +52,7 @@ SELECT JSON_OBJECT(
 )
 FROM place_pet_policy_review r
 JOIN place p ON p.id = r.place_id
+JOIN place_pet_policy pp ON pp.place_id = p.id
 LEFT JOIN place_pet_info i ON i.place_id = p.id
 WHERE r.status = 'PENDING'
 ORDER BY r.id

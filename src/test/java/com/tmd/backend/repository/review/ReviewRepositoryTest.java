@@ -1,6 +1,6 @@
 package com.tmd.backend.repository.review;
 
-import com.tmd.backend.ai.AccessScope;
+import com.tmd.backend.domain.place.policy.AccessScope;
 import com.tmd.backend.domain.pet.Pet;
 import com.tmd.backend.domain.pet.PetBreed;
 import com.tmd.backend.domain.place.Place;

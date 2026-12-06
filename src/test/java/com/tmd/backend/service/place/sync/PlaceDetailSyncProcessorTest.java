@@ -2,9 +2,10 @@ package com.tmd.backend.service.place.sync;
 
 import com.tmd.backend.service.place.PlacePetPolicyClassifier;
 
-import com.tmd.backend.ai.AccessScope;
-import com.tmd.backend.ai.PetPolicyAnalysis;
-import com.tmd.backend.ai.WeightLimitType;
+import com.tmd.backend.domain.place.policy.AccessScope;
+import com.tmd.backend.domain.place.policy.PetPolicyAnalysis;
+import com.tmd.backend.domain.place.policy.WeightLimitType;
+import com.tmd.backend.domain.place.policy.PolicyOrigin;
 import com.tmd.backend.common.PetInfoStatus;
 import com.tmd.backend.domain.place.Place;
 import com.tmd.backend.domain.place.PlacePetInfo;
@@ -128,6 +129,43 @@ class PlaceDetailSyncProcessorTest {
 
     private PlacePetPolicyClassifier.Classification classification(AccessScope scope, List<String> reviewReasons) {
         return new PlacePetPolicyClassifier.Classification(analysis(scope), reviewReasons, List.of());
+    }
+
+    @Test
+    void manualPolicyIsPreservedEvenWhenNewClassificationIsUnambiguous() {
+        assertProtectedPolicyIsPreserved(PolicyOrigin.MANUAL, false);
+    }
+
+    @Test
+    void existingPolicyWithoutOriginIsProtectedConservatively() {
+        assertProtectedPolicyIsPreserved(null, false);
+    }
+
+    @Test
+    void pendingReviewCannotBeBypassedByLaterUnambiguousClassification() {
+        assertProtectedPolicyIsPreserved(PolicyOrigin.AUTO, true);
+    }
+
+    private void assertProtectedPolicyIsPreserved(PolicyOrigin origin, boolean pending) {
+        PlacePetPolicy policy = PlacePetPolicy.from(place, analysis(AccessScope.ALL));
+        ReflectionTestUtils.setField(policy, "policyOrigin", origin);
+        if (pending) policy.markReviewPending();
+        when(policyRepository.findByPlaceId(1L)).thenReturn(Optional.of(policy));
+        when(classifier.classify(info)).thenReturn(classification(AccessScope.NONE, List.of()));
+        when(objectMapper.writeValueAsString(any(PetPolicyAnalysis.class))).thenReturn("{\"accessScope\":\"NONE\"}");
+
+        var result = processor.process(1L);
+
+        assertThat(result.policyUpdated()).isFalse();
+        assertThat(result.reviewCreated()).isTrue();
+        assertThat(policy.getAccessScope()).isEqualTo(AccessScope.ALL);
+        assertThat(policy.getPolicyOrigin()).isEqualTo(origin);
+        assertThat(policy.getReviewPending()).isTrue();
+        assertThat(place.getPetInfoSyncedModifiedTime()).isEqualTo(place.getModifiedTime());
+        var review = org.mockito.ArgumentCaptor.forClass(PlacePetPolicyReview.class);
+        verify(reviewRepository).save(review.capture());
+        assertThat(review.getValue().getReviewReasons()).contains("protected_existing_policy");
+        assertThat(review.getValue().getSuggestedPolicyJson()).contains("NONE");
     }
 
     private PetPolicyAnalysis analysis(AccessScope scope) {

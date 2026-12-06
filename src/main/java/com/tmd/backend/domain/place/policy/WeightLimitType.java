@@ -1,4 +1,4 @@
-package com.tmd.backend.ai;
+package com.tmd.backend.domain.place.policy;
 
 public enum WeightLimitType {
     LESS_THAN, // 미만

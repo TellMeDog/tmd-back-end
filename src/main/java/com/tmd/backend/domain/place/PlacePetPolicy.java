@@ -1,8 +1,9 @@
 package com.tmd.backend.domain.place;
 
-import com.tmd.backend.ai.AccessScope;
-import com.tmd.backend.ai.PetPolicyAnalysis;
-import com.tmd.backend.ai.WeightLimitType;
+import com.tmd.backend.domain.place.policy.AccessScope;
+import com.tmd.backend.domain.place.policy.PetPolicyAnalysis;
+import com.tmd.backend.domain.place.policy.WeightLimitType;
+import com.tmd.backend.domain.place.policy.PolicyOrigin;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Builder;
@@ -44,6 +45,15 @@ public class PlacePetPolicy {
     @Column(nullable = false, columnDefinition = "bit default 0")
     private Boolean reviewPending = false;
 
+    // null은 출처를 확인할 수 없는 기존 데이터다. 자동 갱신하지 않는다.
+    @Enumerated(EnumType.STRING)
+    @Column(length = 32)
+    private PolicyOrigin policyOrigin;
+
+    @Version
+    @Column(nullable = false, columnDefinition = "bigint default 0")
+    private long version;
+
     @Builder
     private PlacePetPolicy(Place place, AccessScope accessScope, Boolean allBreedsAllowed, Boolean dangerousBreedAllowed, String dangerousBreedAllowedCondition, Double maxWeightKg, WeightLimitType weightLimitType, Boolean leashRequired, Boolean muzzleRequired, Boolean kennelRequired, Boolean advanceInquiryRequired, Integer maxPetCount, String defaultPolicy) {
         this.place = place;
@@ -62,7 +72,7 @@ public class PlacePetPolicy {
     }
 
     public static PlacePetPolicy from(Place place, PetPolicyAnalysis analysis) {
-        return PlacePetPolicy.builder()
+        PlacePetPolicy policy = PlacePetPolicy.builder()
             .place(place)
             .accessScope(analysis.accessScope())
             .allBreedsAllowed(analysis.allBreedsAllowed())
@@ -77,9 +87,14 @@ public class PlacePetPolicy {
             .maxPetCount(analysis.maxPetCount())
             .defaultPolicy(analysis.defaultPolicy())
             .build();
+        policy.policyOrigin = PolicyOrigin.AUTO;
+        return policy;
     }
 
     public void update(PetPolicyAnalysis analysis) {
+        if (!canAutoUpdate()) {
+            throw new IllegalStateException("수동 수정, 출처 미확인 또는 검토 대기 정책은 자동 갱신할 수 없습니다.");
+        }
         this.accessScope = analysis.accessScope();
         this.allBreedsAllowed = analysis.allBreedsAllowed();
         this.dangerousBreedAllowed = analysis.dangerousBreedAllowed();
@@ -97,5 +112,9 @@ public class PlacePetPolicy {
 
     public void markReviewPending() {
         this.reviewPending = true;
+    }
+
+    public boolean canAutoUpdate() {
+        return policyOrigin == PolicyOrigin.AUTO && !Boolean.TRUE.equals(reviewPending);
     }
 }

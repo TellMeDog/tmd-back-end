@@ -1,4 +1,4 @@
-package com.tmd.backend.ai;
+package com.tmd.backend.domain.place.policy;
 
 public record PetPolicyAnalysis(
     Long placeId,

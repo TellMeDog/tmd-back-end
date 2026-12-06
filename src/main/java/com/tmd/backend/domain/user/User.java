@@ -24,7 +24,7 @@ public class User {
     @Column(nullable = false)
     private String email;
 
-    // OAuth2 유저는 null 허용
+    // 기존 회원 데이터와의 호환성을 위해 nullable 스키마 유지
     private String password;
 
     @Column(nullable = false, length = 20)
@@ -34,8 +34,7 @@ public class User {
     @Column(nullable = false)
     private AuthProvider provider;
 
-    // OAuth2 유저만 사용 (Google/Kakao가 주는 고유 id)
-    // Google의 응답 속 sub 필드, KaKao == id
+    // 기존 DB 호환용 컬럼. 신규 회원은 사용하지 않는다.
     private String providerId;
 
     @Column(nullable = false, updatable = false)
@@ -71,13 +70,4 @@ public class User {
             .build();
     }
 
-    // OAuth2 회원가입 생성 팩토리 메서드
-    public static User createOAuth(String email, AuthProvider provider, String providerId, String nickname) {
-        return User.builder()
-            .email(email)
-            .provider(provider)
-            .providerId(providerId)
-            .nickname(nickname)
-            .build();
-    }
 }

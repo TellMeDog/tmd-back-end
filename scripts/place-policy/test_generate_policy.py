@@ -1,4 +1,5 @@
 import importlib.util
+import json
 import unittest
 from pathlib import Path
 
@@ -17,6 +18,30 @@ def source_row(place_id="1", status="SUCCESS", **values):
 
 
 class GeneratePolicyTest(unittest.TestCase):
+    def test_shared_golden_cases(self):
+        fixture = MODULE_PATH.parents[2] / "src/test/resources/policy/golden-cases.json"
+        defaults = {column: None for column in POLICY.POLICY_COLUMNS if column != "place_id"}
+        defaults.update(access_scope="UNKNOWN", weight_limit_type="UNKNOWN")
+        booleans = {"all_breeds_allowed", "dangerous_breed_allowed", "leash_required",
+                    "muzzle_required", "kennel_required", "advance_inquiry_required"}
+        for case in json.loads(fixture.read_text(encoding="utf-8")):
+            with self.subTest(case=case["name"]):
+                policy, _, reviews, yellow = POLICY.classify(source_row(**case["input"]))
+                actual = {}
+                for column in defaults:
+                    value = policy[column]
+                    if value == "":
+                        actual[column] = None
+                    elif column in booleans:
+                        actual[column] = value == "1"
+                    elif column in {"max_weight_kg", "max_pet_count"}:
+                        actual[column] = float(value)
+                    else:
+                        actual[column] = value
+                self.assertEqual({**defaults, **case["expected"]}, actual)
+                self.assertEqual(set(case["review_reasons"]), set(reviews))
+                self.assertEqual(set(case["yellow_reasons"]), set(yellow))
+
     def test_no_data_is_unknown_without_yellow(self):
         result, _, reasons, yellow = POLICY.classify(source_row(status="NO_DATA"))
         self.assertEqual("UNKNOWN", result["access_scope"])

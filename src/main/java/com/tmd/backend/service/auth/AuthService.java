@@ -99,16 +99,16 @@ public class AuthService {
     }
 
     public JwtToken reissue(String refreshToken){
-        if(refreshToken == null){
+        if(refreshToken == null || refreshToken.isBlank()){
             throw new BaseException(ErrorCode.INVALID_REFRESH_TOKEN);
         }
         String email;
 
         try{
-            email=jwtTokenProvider.getEmail(refreshToken);
+            email=jwtTokenProvider.getRefreshTokenEmail(refreshToken);
         }catch(ExpiredJwtException e){
             throw new BaseException(ErrorCode.EXPIRED_REFRESH_TOKEN);
-        }catch (JwtException e){
+        }catch (JwtException | IllegalArgumentException e){
             throw new BaseException(ErrorCode.INVALID_REFRESH_TOKEN);
         }
         String savedRefreshToken = (String) redisTemplate.opsForValue().get("refresh:" + email);

@@ -1,8 +1,8 @@
 package com.tmd.backend.service.place;
 
-import com.tmd.backend.ai.AccessScope;
-import com.tmd.backend.ai.PetPolicyAnalysis;
-import com.tmd.backend.ai.WeightLimitType;
+import com.tmd.backend.domain.place.policy.AccessScope;
+import com.tmd.backend.domain.place.policy.PetPolicyAnalysis;
+import com.tmd.backend.domain.place.policy.WeightLimitType;
 import com.tmd.backend.common.PetInfoStatus;
 import com.tmd.backend.domain.place.PlacePetInfo;
 import org.springframework.stereotype.Component;
@@ -57,7 +57,7 @@ public class PlacePetPolicyClassifier {
     public Classification classify(PlacePetInfo info) {
         if (info.getStatus() == PetInfoStatus.NO_DATA) {
             return result(info, AccessScope.UNKNOWN, null, null, null, null, WeightLimitType.UNKNOWN,
-                null, null, null, null, null, null, List.of(), List.of("NO_DATA=>UNKNOWN/GREY"));
+                null, null, null, null, null, null, List.of(), List.of());
         }
 
         String type = clean(info.getAcmpyTypeCd());
@@ -69,8 +69,8 @@ public class PlacePetPolicyClassifier {
         LinkedHashSet<String> yellow = new LinkedHashSet<>();
 
         AccessScope scope;
-        if (type.matches(".*일부\\s*구역.*")) scope = AccessScope.PARTIAL;
-        else if (type.matches(".*전\\s*구역.*")) scope = AccessScope.ALL;
+        if (find("일부\\s*구역", type)) scope = AccessScope.PARTIAL;
+        else if (find("전\\s*구역", type)) scope = AccessScope.ALL;
         else if (ASSISTANCE_ONLY.matcher(capacity).matches() || ASSISTANCE_ONLY.matcher(clean(info.getEtcAcmpyInfo())).matches()) scope = AccessScope.NONE;
         else if (VARIABLE_ACCESS.matcher(decision).find()) { scope = AccessScope.PARTIAL; yellow.add("variable_access"); }
         else if (AFFIRMATIVE_ACCESS.matcher(decision).find() || capacity.matches("(?:소형견|중소형견|중형견|대형견|반려견)")) scope = AccessScope.ALL;
@@ -95,13 +95,13 @@ public class PlacePetPolicyClassifier {
         }
         Boolean dangerousAllowed = null;
         String dangerousCondition = null;
-        if (DANGEROUS_EXCLUDED.matcher(decision).find()) dangerousAllowed = false;
+        if (Arrays.stream(sentences(decision)).anyMatch(s -> DANGEROUS_EXCLUDED.matcher(s).find())) dangerousAllowed = false;
         else if (DANGEROUS_MUZZLE.matcher(decision).find()) { dangerousAllowed = true; dangerousCondition = "MUZZLE"; }
         else if (Boolean.TRUE.equals(allBreeds)) dangerousAllowed = true;
 
         WeightResult weight = extractWeight(decision, review, yellow);
         Boolean leash = find("목줄|리드\\s*줄", decision) ? true : null;
-        Boolean muzzle = need.contains("입마개") || Arrays.stream(sentences(decision)).anyMatch(s -> s.contains("입마개") && !s.contains("맹견")) ? true : null;
+        Boolean muzzle = Arrays.stream(sentences(decision)).anyMatch(s -> s.contains("입마개") && !s.contains("맹견")) ? true : null;
         Boolean kennel = find("이동장|켄넬|케이지|캐리어", decision) ? true : null;
         Boolean inquiry = find("사전\\s*문의|전화\\s*문의|문의\\s*(?:필수|후|바람|요망)|확인\\s*후", decision) ? true : null;
         if (Boolean.TRUE.equals(inquiry)) yellow.add("advance_inquiry");
@@ -113,6 +113,10 @@ public class PlacePetPolicyClassifier {
         if (maxCount != null) yellow.add("group_pet_count");
         if (counts.size() > 1) review.add("multiple_pet_counts");
         NON_COMPARABLE.forEach((name, pattern) -> { if (pattern.matcher(decision).find()) yellow.add(name); });
+        if (find("자유\\s*이용", need)
+            && (Boolean.TRUE.equals(leash) || Boolean.TRUE.equals(muzzle) || Boolean.TRUE.equals(kennel))) {
+            review.add("free_use_conflicts_with_required_equipment");
+        }
         if (scope == AccessScope.UNKNOWN && !combined.isBlank()) review.add("scope_unknown_with_source_text");
         if (!review.isEmpty()) yellow.add("manual_review");
         if (scope == AccessScope.NONE) yellow.clear();
@@ -158,7 +162,7 @@ public class PlacePetPolicyClassifier {
     private static boolean find(String regex, String text) { return Pattern.compile(regex).matcher(text).find(); }
     private static String clean(String value) { return value == null ? "" : Normalizer.normalize(value, Normalizer.Form.NFKC).trim(); }
     private static String join(String... values) { return Arrays.stream(values).map(PlacePetPolicyClassifier::clean).filter(v -> !v.isBlank()).reduce((a, b) -> a + "\n" + b).orElse(""); }
-    private static String[] sentences(String text) { return text.split("[\\n\\r]|(?<=[.!?])\\s*|\\s+-\\s+|\\s*/\\s*|※"); }
+    private static String[] sentences(String text) { return text.split("[\\n\\r]|(?<=[!?])\\s*|(?<!\\d)\\.\\s*|(?<=\\.)\\s+|\\s+-\\s+|\\s*/\\s*|※"); }
 
     public record Classification(PetPolicyAnalysis analysis, List<String> reviewReasons, List<String> yellowReasons) {
         public boolean requiresReview() { return !reviewReasons.isEmpty(); }

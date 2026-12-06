@@ -1,7 +1,7 @@
 package com.tmd.backend.service.place;
 
-import com.tmd.backend.ai.AccessScope;
-import com.tmd.backend.ai.WeightLimitType;
+import com.tmd.backend.domain.place.policy.AccessScope;
+import com.tmd.backend.domain.place.policy.WeightLimitType;
 import com.tmd.backend.common.MarkerColor;
 import com.tmd.backend.domain.pet.Pet;
 import com.tmd.backend.domain.pet.PetBreed;

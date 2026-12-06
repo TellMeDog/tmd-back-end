@@ -38,13 +38,4 @@ public class SeedController {
             .body(SuccessResponseDto.successWithoutData("정책 원본 수집 시작 (백그라운드 실행, 로그 확인)"));
     }
 
-    // Step 3: PlacePetInfo → DeepSeek 분석 → PlacePetPolicy 테이블 적재
-    // 요청 한도 초과 시 자동 중단, 재호출 시 이어서 처리
-    @PostMapping("/seed/analyze")
-    public ResponseEntity<SuccessResponseDto<Void>> analyzePolicies() {
-        log.info("정책 분석 요청");
-        seedService.analyzePetPolicies();
-        return ResponseEntity.accepted()
-            .body(SuccessResponseDto.successWithoutData("정책 분석 시작 (백그라운드 실행, 로그 확인)"));
-    }
 }

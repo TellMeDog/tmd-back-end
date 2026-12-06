@@ -1,0 +1,373 @@
+[
+  {
+    "name": "no_data",
+    "input": {
+      "status": "NO_DATA"
+    },
+    "expected": {},
+    "review_reasons": [],
+    "yellow_reasons": []
+  },
+  {
+    "name": "empty_source",
+    "input": {},
+    "expected": {},
+    "review_reasons": [],
+    "yellow_reasons": []
+  },
+  {
+    "name": "all_areas",
+    "input": {
+      "acmpy_type_cd": "전구역 동반가능"
+    },
+    "expected": {
+      "access_scope": "ALL"
+    },
+    "review_reasons": [],
+    "yellow_reasons": []
+  },
+  {
+    "name": "all_breeds",
+    "input": {
+      "acmpy_type_cd": "전구역 동반가능",
+      "acmpy_psbl_cpam": "전 견종"
+    },
+    "expected": {
+      "access_scope": "ALL",
+      "all_breeds_allowed": true,
+      "dangerous_breed_allowed": true
+    },
+    "review_reasons": [],
+    "yellow_reasons": []
+  },
+  {
+    "name": "dangerous_breeds_excluded",
+    "input": {
+      "acmpy_type_cd": "전구역 동반가능",
+      "acmpy_psbl_cpam": "전 견종",
+      "etc_acmpy_info": "맹견 제외"
+    },
+    "expected": {
+      "access_scope": "ALL",
+      "all_breeds_allowed": false,
+      "dangerous_breed_allowed": false
+    },
+    "review_reasons": [],
+    "yellow_reasons": []
+  },
+  {
+    "name": "dangerous_muzzle_in_required_items",
+    "input": {
+      "acmpy_type_cd": "전구역 동반가능",
+      "acmpy_psbl_cpam": "전 견종",
+      "acmpy_need_mtr": "맹견은 입마개 착용 필수"
+    },
+    "expected": {
+      "access_scope": "ALL",
+      "all_breeds_allowed": true,
+      "dangerous_breed_allowed": true,
+      "dangerous_breed_allowed_condition": "MUZZLE"
+    },
+    "review_reasons": [],
+    "yellow_reasons": []
+  },
+  {
+    "name": "general_muzzle",
+    "input": {
+      "acmpy_type_cd": "전구역 동반가능",
+      "acmpy_need_mtr": "입마개 착용 필수"
+    },
+    "expected": {
+      "access_scope": "ALL",
+      "muzzle_required": true
+    },
+    "review_reasons": [],
+    "yellow_reasons": []
+  },
+  {
+    "name": "equipment_weight",
+    "input": {
+      "acmpy_type_cd": "전구역 동반가능",
+      "etc_acmpy_info": "10kg 이상 대형견은 입마개 착용 필수"
+    },
+    "expected": {
+      "access_scope": "ALL",
+      "all_breeds_allowed": false,
+      "muzzle_required": true,
+      "default_policy": "YELLOW"
+    },
+    "review_reasons": [],
+    "yellow_reasons": [
+      "breed_not_representable"
+    ]
+  },
+  {
+    "name": "weight_less_than",
+    "input": {
+      "acmpy_psbl_cpam": "10kg 미만 동반 가능"
+    },
+    "expected": {
+      "access_scope": "ALL",
+      "all_breeds_allowed": false,
+      "max_weight_kg": 10,
+      "weight_limit_type": "LESS_THAN"
+    },
+    "review_reasons": [],
+    "yellow_reasons": []
+  },
+  {
+    "name": "weight_at_most",
+    "input": {
+      "acmpy_psbl_cpam": "10kg 이하 동반 가능"
+    },
+    "expected": {
+      "access_scope": "ALL",
+      "all_breeds_allowed": false,
+      "max_weight_kg": 10,
+      "weight_limit_type": "LESS_THAN_OR_EQUAL"
+    },
+    "review_reasons": [],
+    "yellow_reasons": []
+  },
+  {
+    "name": "decimal_weight",
+    "input": {
+      "acmpy_psbl_cpam": "10.5kg 이하 동반 가능"
+    },
+    "expected": {
+      "access_scope": "ALL",
+      "all_breeds_allowed": false,
+      "max_weight_kg": 10.5,
+      "weight_limit_type": "LESS_THAN_OR_EQUAL"
+    },
+    "review_reasons": [],
+    "yellow_reasons": []
+  },
+  {
+    "name": "greater_weight_denied",
+    "input": {
+      "acmpy_type_cd": "전구역",
+      "etc_acmpy_info": "10kg 초과 입장 불가"
+    },
+    "expected": {
+      "access_scope": "ALL",
+      "all_breeds_allowed": false,
+      "max_weight_kg": 10,
+      "weight_limit_type": "LESS_THAN_OR_EQUAL"
+    },
+    "review_reasons": [],
+    "yellow_reasons": []
+  },
+  {
+    "name": "unknown_weight_boundary",
+    "input": {
+      "acmpy_psbl_cpam": "10kg 동반 가능"
+    },
+    "expected": {
+      "access_scope": "ALL",
+      "all_breeds_allowed": false,
+      "max_weight_kg": 10,
+      "default_policy": "YELLOW"
+    },
+    "review_reasons": [
+      "ambiguous_weight_boundary"
+    ],
+    "yellow_reasons": [
+      "ambiguous_weight_boundary",
+      "manual_review"
+    ]
+  },
+  {
+    "name": "multiple_weights",
+    "input": {
+      "acmpy_psbl_cpam": "10kg 이하 동반 가능 / 5kg 이하 동반 가능"
+    },
+    "expected": {
+      "access_scope": "ALL",
+      "all_breeds_allowed": false,
+      "max_weight_kg": 5,
+      "weight_limit_type": "LESS_THAN_OR_EQUAL",
+      "default_policy": "YELLOW"
+    },
+    "review_reasons": [
+      "multiple_weight_values"
+    ],
+    "yellow_reasons": [
+      "multiple_weight_values",
+      "manual_review"
+    ]
+  },
+  {
+    "name": "conflicting_boundaries",
+    "input": {
+      "acmpy_psbl_cpam": "10kg 이하 동반 가능 / 10kg 미만 동반 가능"
+    },
+    "expected": {
+      "access_scope": "ALL",
+      "all_breeds_allowed": false,
+      "max_weight_kg": 10,
+      "weight_limit_type": "LESS_THAN",
+      "default_policy": "YELLOW"
+    },
+    "review_reasons": [
+      "ambiguous_weight_boundary"
+    ],
+    "yellow_reasons": [
+      "ambiguous_weight_boundary",
+      "manual_review"
+    ]
+  },
+  {
+    "name": "area_conflict",
+    "input": {
+      "acmpy_type_cd": "전구역",
+      "etc_acmpy_info": "실내 동반 불가"
+    },
+    "expected": {
+      "access_scope": "PARTIAL",
+      "default_policy": "YELLOW"
+    },
+    "review_reasons": [
+      "scope_conflict"
+    ],
+    "yellow_reasons": [
+      "partial_access",
+      "manual_review"
+    ]
+  },
+  {
+    "name": "explicit_denial",
+    "input": {
+      "acmpy_type_cd": "전구역",
+      "acmpy_psbl_cpam": "동반 불가"
+    },
+    "expected": {
+      "access_scope": "NONE"
+    },
+    "review_reasons": [
+      "scope_conflict"
+    ],
+    "yellow_reasons": []
+  },
+  {
+    "name": "inquiry",
+    "input": {
+      "acmpy_type_cd": "전구역",
+      "etc_acmpy_info": "사전 문의 필수"
+    },
+    "expected": {
+      "access_scope": "ALL",
+      "advance_inquiry_required": true,
+      "default_policy": "YELLOW"
+    },
+    "review_reasons": [],
+    "yellow_reasons": [
+      "advance_inquiry"
+    ]
+  },
+  {
+    "name": "multiple_counts",
+    "input": {
+      "acmpy_type_cd": "전구역",
+      "etc_acmpy_info": "최대 2마리 동반 가능 / 최대 3마리 동반 가능"
+    },
+    "expected": {
+      "access_scope": "ALL",
+      "max_pet_count": 2,
+      "default_policy": "YELLOW"
+    },
+    "review_reasons": [
+      "multiple_pet_counts"
+    ],
+    "yellow_reasons": [
+      "group_pet_count",
+      "manual_review"
+    ]
+  },
+  {
+    "name": "non_comparable_conditions",
+    "input": {
+      "acmpy_type_cd": "전구역",
+      "etc_acmpy_info": "예방접종 확인서와 배변봉투 지참"
+    },
+    "expected": {
+      "access_scope": "ALL",
+      "default_policy": "YELLOW"
+    },
+    "review_reasons": [],
+    "yellow_reasons": [
+      "vaccination",
+      "waste_bag"
+    ]
+  },
+  {
+    "name": "free_use_conflict",
+    "input": {
+      "acmpy_type_cd": "전구역",
+      "acmpy_need_mtr": "자유 이용",
+      "etc_acmpy_info": "목줄 필수"
+    },
+    "expected": {
+      "access_scope": "ALL",
+      "leash_required": true,
+      "default_policy": "YELLOW"
+    },
+    "review_reasons": [
+      "free_use_conflicts_with_required_equipment"
+    ],
+    "yellow_reasons": [
+      "manual_review"
+    ]
+  },
+  {
+    "name": "assistance_only",
+    "input": {
+      "acmpy_psbl_cpam": "안내견만 가능"
+    },
+    "expected": {
+      "access_scope": "NONE",
+      "all_breeds_allowed": false
+    },
+    "review_reasons": [],
+    "yellow_reasons": []
+  },
+  {
+    "name": "unknown_with_text",
+    "input": {
+      "etc_acmpy_info": "정책 확인 필요"
+    },
+    "expected": {
+      "default_policy": "YELLOW"
+    },
+    "review_reasons": [
+      "scope_unknown_with_source_text"
+    ],
+    "yellow_reasons": [
+      "manual_review"
+    ]
+  },
+  {
+    "name": "multiline_type",
+    "input": {
+      "acmpy_type_cd": "전\n 구역 동반가능"
+    },
+    "expected": {
+      "access_scope": "ALL"
+    },
+    "review_reasons": [],
+    "yellow_reasons": []
+  },
+  {
+    "name": "carrier",
+    "input": {
+      "acmpy_type_cd": "전구역",
+      "acmpy_need_mtr": "이동장 지참"
+    },
+    "expected": {
+      "access_scope": "ALL",
+      "kennel_required": true
+    },
+    "review_reasons": [],
+    "yellow_reasons": []
+  }
+]

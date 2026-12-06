@@ -2,7 +2,7 @@ package com.tmd.backend.service.place.sync;
 
 import com.tmd.backend.service.place.PlacePetPolicyClassifier;
 
-import com.tmd.backend.ai.PetPolicyAnalysis;
+import com.tmd.backend.domain.place.policy.PetPolicyAnalysis;
 import com.tmd.backend.common.PetInfoStatus;
 import com.tmd.backend.domain.place.Place;
 import com.tmd.backend.domain.place.PlacePetInfo;
@@ -21,6 +21,8 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
 import java.util.Objects;
+import java.util.ArrayList;
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -53,10 +55,16 @@ public class PlaceDetailSyncProcessor {
         PetPolicyAnalysis suggestion = classification.analysis();
         PlacePetPolicy policy = policyRepository.findByPlaceId(placeId).orElse(null);
         boolean reviewCreated = false;
-        if (classification.requiresReview()) {
+        boolean policyUpdated = false;
+        List<String> reviewReasons = new ArrayList<>(classification.reviewReasons());
+        if (policy != null && !policy.canAutoUpdate()) {
+            reviewReasons.add("protected_existing_policy");
+        }
+        if (!reviewReasons.isEmpty()) {
             if (policy == null) {
                 policy = PlacePetPolicy.from(place, suggestion);
                 policyRepository.save(policy);
+                policyUpdated = true;
             }
             policy.markReviewPending();
             String sourceVersion = Objects.requireNonNullElse(place.getModifiedTime(), "UNKNOWN");
@@ -64,18 +72,20 @@ public class PlaceDetailSyncProcessor {
                 reviewRepository.save(PlacePetPolicyReview.pending(
                     place,
                     sourceVersion,
-                    String.join(",", classification.reviewReasons()),
+                    String.join(",", reviewReasons),
                     objectMapper.writeValueAsString(suggestion)
                 ));
                 reviewCreated = true;
             }
         } else if (policy == null) {
             policyRepository.save(PlacePetPolicy.from(place, suggestion));
+            policyUpdated = true;
         } else {
             policy.update(suggestion);
+            policyUpdated = true;
         }
         place.markPetInfoSynced();
-        return new DetailResult(status, true, reviewCreated);
+        return new DetailResult(status, policyUpdated, reviewCreated);
     }
 
     public record DetailResult(PetInfoStatus status, boolean policyUpdated, boolean reviewCreated) {

@@ -127,7 +127,7 @@ def format_number(value):
 def split_sentences(text):
     return [
         part.strip()
-        for part in re.split(r"[\n\r]|(?<=[.!?])\s*|\s*-\s*|\s*/\s*|※", text)
+        for part in re.split(r"[\n\r]|(?<=[!?])\s*|(?<!\d)\.\s*|(?<=\.)\s+|\s+-\s+|\s*/\s*|※", text)
         if part.strip()
     ]
 
@@ -162,8 +162,6 @@ def extract_weight_limit(text):
                 candidates.append((value, "LESS_THAN"))
             elif re.search(rf"{number}{unit}\s*초과", sentence, re.I) and re.search(r"불가|제한", sentence):
                 candidates.append((value, "LESS_THAN_OR_EQUAL"))
-            elif re.search(rf"{number}{unit}.{{0,18}}(?:이상|초과)\s*(?:불가|제한)", sentence, re.I):
-                candidates.append((value, "LESS_THAN"))
             elif admission_words:
                 candidates.append((value, "UNKNOWN"))
     return candidates, ignored
@@ -199,10 +197,10 @@ def classify(row):
 
     type_code = values["acmpy_type_cd"]
     capacity = values["acmpy_psbl_cpam"]
-    if "일부구역" in type_code or "일부 구역" in type_code:
+    if re.search(r"일부\s*구역", type_code):
         access_scope = "PARTIAL"
         rules.append("acmpy_type_cd=>PARTIAL")
-    elif "전구역" in type_code or "전 구역" in type_code:
+    elif re.search(r"전\s*구역", type_code):
         access_scope = "ALL"
         rules.append("acmpy_type_cd=>ALL")
     elif SPECIAL_ASSISTANCE_ONLY.fullmatch(capacity) or SPECIAL_ASSISTANCE_ONLY.fullmatch(values["etc_acmpy_info"]):
@@ -224,13 +222,13 @@ def classify(row):
 
     if PARTIAL_ACCESS.search(decision_text):
         if access_scope == "ALL":
-            review_reasons.append("scope_conflict: type=ALL but detailed text limits areas")
+            review_reasons.append("scope_conflict")
         access_scope = "PARTIAL"
         yellow_reasons.append("partial_access")
         rules.append("detailed_area_limit=>PARTIAL")
     if GENERAL_DENIAL.fullmatch(capacity):
         if access_scope in {"ALL", "PARTIAL"}:
-            review_reasons.append("scope_conflict: type permits access but capacity says denied")
+            review_reasons.append("scope_conflict")
         access_scope = "NONE"
         rules.append("capacity_denial=>NONE")
     if access_scope == "PARTIAL":
@@ -268,14 +266,14 @@ def classify(row):
             weight_type = next(iter(known_types))
         elif len(known_types) > 1:
             weight_type = "LESS_THAN"
-            review_reasons.append("conflicting_weight_boundaries")
+            review_reasons.append("ambiguous_weight_boundary")
             yellow_reasons.append("ambiguous_weight_boundary")
         else:
-            review_reasons.append("weight_limit_without_boundary")
+            review_reasons.append("ambiguous_weight_boundary")
             yellow_reasons.append("ambiguous_weight_boundary")
         rules.append(f"weight={format_number(max_weight)}/{weight_type}")
         if len(unique_weights) > 1:
-            review_reasons.append("multiple_weight_values: " + ",".join(format_number(v) for v in unique_weights))
+            review_reasons.append("multiple_weight_values")
             yellow_reasons.append("multiple_weight_values")
     if ignored_weights:
         rules.append("ignored_equipment_weight=" + ",".join(format_number(v) for v in sorted(set(ignored_weights))))
@@ -285,10 +283,7 @@ def classify(row):
     if leash_required:
         rules.append("leash_text=>leash=1")
     muzzle_required = None
-    if "입마개" in need_text:
-        muzzle_required = True
-        rules.append("required_items_muzzle=>muzzle=1")
-    elif any("입마개" in sentence and "맹견" not in sentence for sentence in split_sentences(decision_text)):
+    if any("입마개" in sentence and "맹견" not in sentence for sentence in split_sentences(decision_text)):
         muzzle_required = True
         rules.append("general_muzzle_text=>muzzle=1")
     kennel_required = True if re.search(r"이동장|켄넬|케이지|캐리어", decision_text) else None
@@ -305,7 +300,7 @@ def classify(row):
         rules.append(f"max_pet_count={max_pet_count}")
         yellow_reasons.append("group_pet_count")
     if len(unique_counts) > 1:
-        review_reasons.append("multiple_pet_counts: " + ",".join(map(str, unique_counts)))
+        review_reasons.append("multiple_pet_counts")
     for label, pattern in NON_COMPARABLE_PATTERNS.items():
         if pattern.search(decision_text):
             yellow_reasons.append(label)

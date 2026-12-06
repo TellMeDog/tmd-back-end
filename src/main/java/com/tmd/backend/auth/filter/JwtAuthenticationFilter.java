@@ -28,12 +28,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         if(token != null){
             try{
-                String email = jwtTokenProvider.getEmail(token); // Exception 발생 가능
+                String email = jwtTokenProvider.getAccessTokenEmail(token);
                 UsernamePasswordAuthenticationToken authentication =
                     new UsernamePasswordAuthenticationToken(email, null, List.of());
 
                 SecurityContextHolder.getContext().setAuthentication(authentication);
-            }catch (JwtException e){
+            }catch (JwtException | IllegalArgumentException e){
+                SecurityContextHolder.clearContext();
                 log.warn("유효하지 않은 토큰 : {}", e.getMessage());
             }
         }
